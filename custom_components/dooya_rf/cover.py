@@ -814,11 +814,7 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         if matched_remote is None:
             return
 
-        if (
-            check is not None
-            and matched_remote == self._remotes[0]
-            and not is_frame_consistent(button, check)
-        ):
+        if check is not None and not is_frame_consistent(button, check):
             _LOGGER.debug(
                 "%s: ignoring a frame whose check does not match its button "
                 "(button=%d, check=%d)",

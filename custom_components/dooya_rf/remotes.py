@@ -64,9 +64,7 @@ def format_remote_list(remotes: list[DooyaRemote] | tuple[DooyaRemote, ...]) -> 
 
 
 def entry_remotes(entry: DooyaConfigEntry) -> tuple[DooyaRemote, ...]:
-    primary = DooyaRemote(
-        int(entry.data[CONF_DOOYA_ID]), int(entry.data[CONF_CHANNEL])
-    )
+    primary = DooyaRemote(int(entry.data[CONF_DOOYA_ID]), int(entry.data[CONF_CHANNEL]))
     remotes = [primary]
     raw = entry_value(entry, CONF_ADDITIONAL_REMOTES, [])
     if isinstance(raw, str):

@@ -60,15 +60,11 @@ def _make_entry() -> MockConfigEntry:
             CONF_COVER_NAME: "Salon",
             CONF_TRAVEL_TIME_UP: 20.0,
             CONF_TRAVEL_TIME_DOWN: 18.0,
-            CONF_ADDITIONAL_REMOTES: [
-                {CONF_DOOYA_ID: SECONDARY_ID, CONF_CHANNEL: 241}
-            ],
+            CONF_ADDITIONAL_REMOTES: [{CONF_DOOYA_ID: SECONDARY_ID, CONF_CHANNEL: 241}],
         },
         options={
             CONF_REPEAT_COUNT: 2,
-            CONF_ADDITIONAL_REMOTES: [
-                {CONF_DOOYA_ID: SECONDARY_ID, CONF_CHANNEL: 241}
-            ],
+            CONF_ADDITIONAL_REMOTES: [{CONF_DOOYA_ID: SECONDARY_ID, CONF_CHANNEL: 241}],
         },
     )
 

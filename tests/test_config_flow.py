@@ -175,9 +175,7 @@ async def test_manual_entry_rejects_an_invalid_remote_list(
     )
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {
-        CONF_ADDITIONAL_REMOTES: "invalid_additional_remotes"
-    }
+    assert result["errors"] == {CONF_ADDITIONAL_REMOTES: "invalid_additional_remotes"}
 
 
 async def test_manual_entry_rejects_the_main_remote_as_secondary(
@@ -816,9 +814,7 @@ async def test_manual_entry_accepts_a_cover_reached_through_an_extra_remote(
     hass: HomeAssistant, gateway_service: list[dict]
 ) -> None:
     await _add_cover(hass, channel=5, name="Salon")
-    garage = await _add_cover(
-        hass, channel=7, name="Garage", dooya_id=0xABCDEF
-    )
+    garage = await _add_cover(hass, channel=7, name="Garage", dooya_id=0xABCDEF)
 
     result = await _manual_flow_result(
         hass,
@@ -994,9 +990,7 @@ async def test_options_can_clear_additional_remotes(
         entry,
         data={
             **entry.data,
-            CONF_ADDITIONAL_REMOTES: [
-                {CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}
-            ],
+            CONF_ADDITIONAL_REMOTES: [{CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}],
         },
     )
 
@@ -1019,9 +1013,7 @@ async def test_a_secondary_remote_cannot_be_reused_by_another_shutter(
         existing,
         data={
             **existing.data,
-            CONF_ADDITIONAL_REMOTES: [
-                {CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}
-            ],
+            CONF_ADDITIONAL_REMOTES: [{CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}],
         },
     )
 
@@ -1213,7 +1205,7 @@ async def test_options_learning_refuses_the_main_remote(
         result["flow_id"], {"add": True}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "duplicate_remote"}
+    assert result["errors"] == {CONF_ADDITIONAL_REMOTES: "duplicate_remote"}
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"add": False}
@@ -1251,7 +1243,7 @@ async def test_options_learning_refuses_a_remote_from_another_shutter(
         result["flow_id"], {"add": True}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "duplicate_shutter"}
+    assert result["errors"] == {CONF_ADDITIONAL_REMOTES: "duplicate_shutter"}
 
 
 async def test_options_learning_timeout_can_save_other_settings(

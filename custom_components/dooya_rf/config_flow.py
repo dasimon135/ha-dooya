@@ -105,14 +105,11 @@ def _validate_additional_remotes(
     if primary in remotes:
         return [], {CONF_ADDITIONAL_REMOTES: "duplicate_remote"}
 
-    if conflicting_entry_for_remotes(
-        entries, remotes, ignore_entry_id=ignore_entry_id
-    ):
+    if conflicting_entry_for_remotes(entries, remotes, ignore_entry_id=ignore_entry_id):
         return [], {CONF_ADDITIONAL_REMOTES: "duplicate_shutter"}
 
     return [
-        {CONF_DOOYA_ID: remote.id, CONF_CHANNEL: remote.channel}
-        for remote in remotes
+        {CONF_DOOYA_ID: remote.id, CONF_CHANNEL: remote.channel} for remote in remotes
     ], {}
 
 
@@ -156,11 +153,7 @@ def _group_covers_schema(
         else list(candidates)
     )
     return vol.Schema(
-        {
-            vol.Required(CONF_GROUP_COVERS, default=default): cv.multi_select(
-                candidates
-            )
-        }
+        {vol.Required(CONF_GROUP_COVERS, default=default): cv.multi_select(candidates)}
     )
 
 
@@ -498,12 +491,16 @@ class DooyaConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         additional: list[dict[str, int]] = []
         if user_input is not None:
-            additional, errors = _validate_additional_remotes(
+            additional, field_errors = _validate_additional_remotes(
                 user_input.get(CONF_ADDITIONAL_REMOTES, ""),
                 self._learned_data.id,
                 self._learned_data.channel,
                 self._async_current_entries(),
             )
+            if "base" in field_errors:
+                errors["base"] = field_errors["base"]
+            if CONF_ADDITIONAL_REMOTES in field_errors:
+                errors[CONF_ADDITIONAL_REMOTES] = field_errors[CONF_ADDITIONAL_REMOTES]
             dooya_ids = {self._learned_data.id}
             dooya_ids.update(int(remote[CONF_DOOYA_ID]) for remote in additional)
             if (
@@ -521,9 +518,7 @@ class DooyaConfigFlow(ConfigFlow, domain=DOMAIN):
                     "travel_time_up": user_input[CONF_TRAVEL_TIME_UP],
                     "travel_time_down": user_input[CONF_TRAVEL_TIME_DOWN],
                     "is_awning": user_input.get(CONF_IS_AWNING, False),
-                    "invert_direction": user_input.get(
-                        CONF_INVERT_DIRECTION, False
-                    ),
+                    "invert_direction": user_input.get(CONF_INVERT_DIRECTION, False),
                     "is_group": user_input.get(CONF_IS_GROUP, False),
                     "additional_remotes": additional,
                 }
@@ -566,9 +561,7 @@ class DooyaConfigFlow(ConfigFlow, domain=DOMAIN):
                     self._async_current_entries(),
                 )
                 errors.update(remote_errors)
-                dooya_ids.update(
-                    int(remote[CONF_DOOYA_ID]) for remote in additional
-                )
+                dooya_ids.update(int(remote[CONF_DOOYA_ID]) for remote in additional)
                 if (
                     not errors
                     and user_input.get(CONF_IS_GROUP)
@@ -753,9 +746,7 @@ class DooyaConfigFlow(ConfigFlow, domain=DOMAIN):
         identities = [
             primary,
             *[
-                DooyaRemote(
-                    int(remote[CONF_DOOYA_ID]), int(remote[CONF_CHANNEL])
-                )
+                DooyaRemote(int(remote[CONF_DOOYA_ID]), int(remote[CONF_CHANNEL]))
                 for remote in additional_remotes
             ],
         ]
@@ -982,9 +973,7 @@ class DooyaOptionsFlow(OptionsFlow):
         assert self._pending_options is not None
         if self._learn_task is None:
             self._learn_task = self.hass.async_create_task(
-                _async_wait_for_dooya_signal(
-                    self.hass, require_consistent_check=False
-                )
+                _async_wait_for_dooya_signal(self.hass, require_consistent_check=False)
             )
 
         if not self._learn_task.done():
@@ -998,14 +987,10 @@ class DooyaOptionsFlow(OptionsFlow):
         learned = self._learn_task.result()
         self._learn_task = None
         if learned is None:
-            return self.async_show_progress_done(
-                next_step_id="learn_additional_retry"
-            )
+            return self.async_show_progress_done(next_step_id="learn_additional_retry")
 
         self._learned_data = learned
-        return self.async_show_progress_done(
-            next_step_id="learn_additional_confirm"
-        )
+        return self.async_show_progress_done(next_step_id="learn_additional_confirm")
 
     async def async_step_learn_additional_retry(
         self, user_input: dict[str, Any] | None = None
@@ -1050,8 +1035,10 @@ class DooyaOptionsFlow(OptionsFlow):
                 self.hass.config_entries.async_entries(DOMAIN),
                 ignore_entry_id=self._config_entry.entry_id,
             )
-            if field_errors:
-                errors["base"] = next(iter(field_errors.values()))
+            if "base" in field_errors:
+                errors["base"] = field_errors["base"]
+            if CONF_ADDITIONAL_REMOTES in field_errors:
+                errors[CONF_ADDITIONAL_REMOTES] = field_errors[CONF_ADDITIONAL_REMOTES]
             if not errors:
                 self._pending_options[CONF_ADDITIONAL_REMOTES] = additional
                 return self.async_create_entry(data=self._pending_options)

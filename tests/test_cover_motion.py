@@ -1108,9 +1108,7 @@ async def test_empty_group_selection_drives_no_sibling(
     hass: HomeAssistant, frames: list[dict]
 ) -> None:
     sibling = _make_entry()
-    await _setup(
-        hass, _make_group_entry(flagged=True, options={CONF_GROUP_COVERS: []})
-    )
+    await _setup(hass, _make_group_entry(flagged=True, options={CONF_GROUP_COVERS: []}))
     sibling = await _setup(hass, sibling)
     sibling.runtime_data.cover._current_position = 0
 

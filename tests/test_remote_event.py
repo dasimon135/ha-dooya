@@ -214,16 +214,16 @@ async def test_a_misdecoded_frame_fires_nothing(
     assert EVENT_ID not in fired
 
 
-async def test_a_secondary_remote_fires_with_its_own_check(
+async def test_a_secondary_remote_with_an_unexpected_check_does_not_fire(
     hass: HomeAssistant, fired: dict
 ) -> None:
-    """Secondary remotes may use a check nibble different from the button."""
+    """A bad check is ignored for any remote, not just the main one."""
     await _setup(
         hass,
         additional_remotes=[{CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}],
     )
     await _frame(hass, DOWN, channel=241, check=12, remote_id=0x00400A7E)
-    assert fired[EVENT_ID] == ["down"]
+    assert EVENT_ID not in fired
 
 
 async def test_the_led_button_fires_nothing(hass: HomeAssistant, fired: dict) -> None:
