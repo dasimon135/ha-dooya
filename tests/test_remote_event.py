@@ -6,6 +6,7 @@ installed (e.g. on Windows, where the harness cannot run).
 
 from __future__ import annotations
 
+from datetime import timedelta
 import sys
 from unittest.mock import patch
 
@@ -19,9 +20,11 @@ if sys.platform == "win32":
 pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.dooya_rf.const import (
+    CONF_ADDITIONAL_REMOTES,
     CONF_CHANNEL,
     CONF_CHECK,
     CONF_COVER_NAME,
@@ -66,24 +69,28 @@ async def _setup(
     *,
     awning: bool = False,
     group: bool = False,
+    additional_remotes: list[dict] | None = None,
 ) -> MockConfigEntry:
     options: dict = {}
     if awning:
         options[CONF_IS_AWNING] = True
     if group:
         options[CONF_IS_GROUP] = True
+    data = {
+        CONF_ESPHOME_DEVICE: "volets-dooya-rf433",
+        CONF_DOOYA_ID: DOOYA_ID,
+        CONF_CHANNEL: channel,
+        CONF_CHECK: 1,
+        CONF_COVER_NAME: name,
+        CONF_TRAVEL_TIME_UP: 3.0,
+        CONF_TRAVEL_TIME_DOWN: 3.0,
+    }
+    if additional_remotes:
+        data[CONF_ADDITIONAL_REMOTES] = additional_remotes
     entry = MockConfigEntry(
         domain=DOMAIN,
         title=name,
-        data={
-            CONF_ESPHOME_DEVICE: "volets-dooya-rf433",
-            CONF_DOOYA_ID: DOOYA_ID,
-            CONF_CHANNEL: channel,
-            CONF_CHECK: 1,
-            CONF_COVER_NAME: name,
-            CONF_TRAVEL_TIME_UP: 3.0,
-            CONF_TRAVEL_TIME_DOWN: 3.0,
-        },
+        data=data,
         options=options,
     )
     entry.add_to_hass(hass)
@@ -93,12 +100,16 @@ async def _setup(
 
 
 async def _frame(
-    hass: HomeAssistant, button: int, channel: int = 5, check: int | None = None
+    hass: HomeAssistant,
+    button: int,
+    channel: int = 5,
+    check: int | None = None,
+    remote_id: int = DOOYA_ID,
 ) -> None:
     hass.bus.async_fire(
         EVENT_DOOYA_RECEIVED,
         {
-            "id": f"{DOOYA_ID:06X}",
+            "id": f"{remote_id:06X}",
             "channel": str(channel),
             "button": str(button),
             "check": str(button if check is None else check),
@@ -164,7 +175,13 @@ async def test_a_second_press_after_a_pause_fires_again(
     await _setup(hass)
     with patch(CLOCK, return_value=100.0):
         await _frame(hass, DOWN)
-    with patch(CLOCK, return_value=105.0):
+    with (
+        patch(CLOCK, return_value=105.0),
+        patch(
+            "homeassistant.components.event.dt_util.utcnow",
+            return_value=dt_util.utcnow() + timedelta(seconds=1),
+        ),
+    ):
         await _frame(hass, DOWN)
     assert len(fired[EVENT_ID]) == 2
 
@@ -194,6 +211,18 @@ async def test_a_misdecoded_frame_fires_nothing(
 ) -> None:
     await _setup(hass)
     await _frame(hass, UP, check=9)
+    assert EVENT_ID not in fired
+
+
+async def test_a_secondary_remote_with_an_unexpected_check_does_not_fire(
+    hass: HomeAssistant, fired: dict
+) -> None:
+    """A bad check is ignored for any remote, not just the main one."""
+    await _setup(
+        hass,
+        additional_remotes=[{CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}],
+    )
+    await _frame(hass, DOWN, channel=241, check=12, remote_id=0x00400A7E)
     assert EVENT_ID not in fired
 
 
