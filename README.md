@@ -80,13 +80,18 @@ Around that:
 
 ## Installation
 
-**From HACS (recommended).** This button opens the repository in your own Home
-Assistant. HACS asks whether to add it as a custom repository: accept, then
-download **Dooya RF Covers** and restart Home Assistant.
+**From HACS (recommended).** Dooya RF Covers is in the default HACS store:
+
+1. In HACS, search for **Dooya RF Covers** and download it
+2. Restart Home Assistant
+3. **Settings → Devices & services → Add integration → Dooya RF Covers**
+
+This button opens the repository page in HACS on your own Home Assistant:
 
 [![Open the Dooya RF Covers repository inside your Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dasimon135&repository=ha-dooya&category=integration)
 
-If the button does not reach your instance, add the repository by hand:
+If the search does not find it (an older HACS, or a store not yet refreshed),
+add the repository by hand as a fallback:
 
 1. In HACS, open the menu for custom repositories
 2. Add `https://github.com/dasimon135/ha-dooya` as an `Integration` repository
