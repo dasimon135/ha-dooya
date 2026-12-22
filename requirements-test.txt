@@ -9,3 +9,5 @@
 # homeassistant== pin a new release drags in before merging it.
 # Requires Python >= 3.14 (see .github/workflows/tests.yml).
 pytest-homeassistant-custom-component==0.13.375
+# Not pinned by phcc: habluetooth 10 dropped util.recover_adapter, which its fixtures patch.
+habluetooth==9.0.0
