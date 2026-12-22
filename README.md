@@ -80,13 +80,18 @@ Around that:
 
 ## Installation
 
-**From HACS (recommended).** This button opens the repository in your own Home
-Assistant. HACS asks whether to add it as a custom repository: accept, then
-download **Dooya RF Covers** and restart Home Assistant.
+**From HACS (recommended).** Dooya RF Covers is in the default HACS store:
+
+1. In HACS, search for **Dooya RF Covers** and download it
+2. Restart Home Assistant
+3. **Settings → Devices & services → Add integration → Dooya RF Covers**
+
+This button opens the repository page in HACS on your own Home Assistant:
 
 [![Open the Dooya RF Covers repository inside your Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dasimon135&repository=ha-dooya&category=integration)
 
-If the button does not reach your instance, add the repository by hand:
+If the search does not find it (an older HACS, or a store not yet refreshed),
+add the repository by hand as a fallback:
 
 1. In HACS, open the menu for custom repositories
 2. Add `https://github.com/dasimon135/ha-dooya` as an `Integration` repository
@@ -107,10 +112,15 @@ takes two restarts:
    keep running on the old version for now: HACS installs the new one beside
    it, in `custom_components/dooya_rf/`, and leaves `custom_components/dooya/`
    in place.
-2. Go to **Settings → Devices & services → Add integration → Dooya RF Covers**.
-   It offers to remove the old version: accept, then restart Home Assistant.
-3. Add **Dooya RF Covers** again. It lists your covers and offers to bring them
-   over: accept.
+2. Delete the folder `custom_components/dooya/` yourself (with the File editor
+   add-on, a Samba share or SSH), then restart Home Assistant. Do not use
+   **Remove** in HACS for this: it deletes the new version,
+   `custom_components/dooya_rf/`, not the old one. If you skip this step,
+   adding **Dooya RF Covers** stops and tells you to do it: the integration
+   never deletes anything outside its own folder.
+3. Go to **Settings → Devices & services → Add integration → Dooya RF Covers**
+   (not the core *Dooya* entry, which leads to Motion Blinds). It lists your
+   covers and offers to bring them over: accept.
 
 Between steps 2 and 3 your covers show as unavailable, and Home Assistant
 reports once *Setup failed for 'dooya': No setup or config entry setup function
