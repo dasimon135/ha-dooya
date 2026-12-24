@@ -219,9 +219,7 @@ def _list_transmit_devices(hass) -> list[str]:
     return sorted(devices)
 
 
-async def _async_wait_for_dooya_signal(
-    hass: HomeAssistant, *, require_consistent_check: bool = True
-) -> DooyaData | None:
+async def _async_wait_for_dooya_signal(hass: HomeAssistant) -> DooyaData | None:
     """Listen for the HA event ESPHome fires when it receives a Dooya frame."""
     result: DooyaData | None = None
     event_received = asyncio.Event()
@@ -242,9 +240,7 @@ async def _async_wait_for_dooya_signal(
         except (KeyError, ValueError, TypeError):
             return
 
-        if require_consistent_check and not is_frame_consistent(
-            learned.button, learned.check
-        ):
+        if not is_frame_consistent(learned.button, learned.check):
             _LOGGER.debug(
                 "Ignoring a mis-decoded frame while learning "
                 "(id=%06X, button=%d, check=%d)",
@@ -969,7 +965,7 @@ class DooyaOptionsFlow(OptionsFlow):
         assert self._pending_options is not None
         if self._learn_task is None:
             self._learn_task = self.hass.async_create_task(
-                _async_wait_for_dooya_signal(self.hass, require_consistent_check=False)
+                _async_wait_for_dooya_signal(self.hass)
             )
 
         if not self._learn_task.done():
