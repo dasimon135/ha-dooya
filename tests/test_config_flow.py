@@ -1165,7 +1165,7 @@ async def test_options_can_learn_an_additional_remote(
 
     hass.bus.async_fire(
         "esphome.dooya_received",
-        {"id": "00400A7E", "channel": 241, "button": 3, "check": 12},
+        {"id": "00400A7E", "channel": 241, "button": 3, "check": 3},
     )
     await hass.async_block_till_done()
 
@@ -1184,6 +1184,37 @@ async def test_options_can_learn_an_additional_remote(
         {CONF_DOOYA_ID: 0x00400A7E, CONF_CHANNEL: 241}
     ]
     assert CONF_LEARN_ADDITIONAL not in entry.options
+
+
+async def test_options_learning_waits_for_a_consistent_frame(
+    hass: HomeAssistant, gateway_service: list[dict]
+) -> None:
+    """A mis-decoded frame is not offered as an additional remote.
+
+    The cover ignores such frames, so the id it carries would be stored and
+    then never move the position.
+    """
+    entry = await _add_cover(hass, channel=5, name="Salon")
+    result = await _start_additional_learning(hass, entry)
+    await asyncio.sleep(0)
+
+    hass.bus.async_fire(
+        "esphome.dooya_received",
+        {"id": "00B03AB9", "channel": 80, "button": 1, "check": 15},
+    )
+    await asyncio.sleep(0.1)
+
+    hass.bus.async_fire(
+        "esphome.dooya_received",
+        {"id": "00B032B9", "channel": 80, "button": 1, "check": 1},
+    )
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "learn_additional_confirm"
+    # The clean frame, not the one with the flipped bit (0x00B03AB9).
+    assert result["description_placeholders"]["dooya_id"] == "0xB032B9"
 
 
 async def test_options_learning_refuses_the_main_remote(
