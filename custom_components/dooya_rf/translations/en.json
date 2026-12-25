@@ -71,12 +71,12 @@
       },
       "group_covers": {
         "title": "Common Button Covers",
-        "description": "Choose the shutters driven by the common button. Keep all of them selected to drive every shutter of the remote, or clear a selection to exclude one.",
+        "description": "Choose the shutters whose position Home Assistant updates when the common button is used. This does not stop a motor from answering the button: clear only a shutter that does not move with it.",
         "data": {
           "group_covers": "Covers driven by the common button"
         },
         "data_description": {
-          "group_covers": "Selected covers are resynced when the common button is pressed. Leave empty to drive no cover."
+          "group_covers": "Keep them all selected if they all move with the common button. Leave empty to update no shutter."
         }
       },
       "reconfigure": {
@@ -148,12 +148,12 @@
       },
       "group_covers": {
         "title": "Common Button Covers",
-        "description": "Choose the shutters driven by the common button. Keep all of them selected to drive every shutter of the remote, or clear a selection to exclude one.",
+        "description": "Choose the shutters whose position Home Assistant updates when the common button is used. This does not stop a motor from answering the button: clear only a shutter that does not move with it.",
         "data": {
           "group_covers": "Covers driven by the common button"
         },
         "data_description": {
-          "group_covers": "Selected covers are resynced when the common button is pressed. Leave empty to drive no cover."
+          "group_covers": "Keep them all selected if they all move with the common button. Leave empty to update no shutter."
         }
       },
       "learn_additional_confirm": {
