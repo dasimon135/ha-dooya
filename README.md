@@ -447,7 +447,9 @@ Only one cover per remote can hold the flag, and channel 0 keeps the role automa
 
 The group cover also offers **Covers driven by the common button**, both when it is created and in its options. Only covers that share its remote id (including its additional remotes) can be selected; other group covers cannot.
 
-Leaving every eligible cover ticked keeps the usual behaviour: the common button drives all of them. Untick a cover to exclude it, or clear the selection to drive none. Existing entries with no selection keep driving every cover that shares the remote id, so the setting is backwards compatible.
+This setting only decides which covers Home Assistant updates when the common button is used: their estimated position and, for a press on the physical remote, their *Remote* event. It does not stop a motor from answering the button, so untick only a cover that does not move with it.
+
+Leaving every eligible cover ticked keeps the usual behaviour: Home Assistant updates all of them. Untick a cover to leave its position alone, or clear the selection to update none. Once a cover is unticked, a cover added later has to be ticked by hand. Existing entries with no selection keep updating every cover that shares the remote id, so the setting is backwards compatible.
 
 ### Channel numbers above 16
 

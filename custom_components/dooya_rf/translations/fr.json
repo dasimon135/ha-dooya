@@ -71,12 +71,12 @@
       },
       "group_covers": {
         "title": "Volets du bouton commun",
-        "description": "Choisissez les volets pilotés par le bouton commun. Laissez-les tous sélectionnés pour piloter tous les volets de la télécommande, ou décochez-en un pour l'exclure.",
+        "description": "Choisissez les volets dont Home Assistant met à jour la position quand le bouton commun est utilisé. Cela n'empêche pas un moteur de répondre à ce bouton : ne décochez qu'un volet qui ne bouge pas avec lui.",
         "data": {
           "group_covers": "Volets pilotés par le bouton commun"
         },
         "data_description": {
-          "group_covers": "Les volets sélectionnés sont resynchronisés lors d'un appui sur le bouton commun. Laissez la sélection vide pour ne piloter aucun volet."
+          "group_covers": "Laissez-les tous sélectionnés s'ils bougent tous avec le bouton commun. Laissez la sélection vide pour ne mettre à jour aucun volet."
         }
       },
       "reconfigure": {
@@ -148,12 +148,12 @@
       },
       "group_covers": {
         "title": "Volets du bouton commun",
-        "description": "Choisissez les volets pilotés par le bouton commun. Laissez-les tous sélectionnés pour piloter tous les volets de la télécommande, ou décochez-en un pour l'exclure.",
+        "description": "Choisissez les volets dont Home Assistant met à jour la position quand le bouton commun est utilisé. Cela n'empêche pas un moteur de répondre à ce bouton : ne décochez qu'un volet qui ne bouge pas avec lui.",
         "data": {
           "group_covers": "Volets pilotés par le bouton commun"
         },
         "data_description": {
-          "group_covers": "Les volets sélectionnés sont resynchronisés lors d'un appui sur le bouton commun. Laissez la sélection vide pour ne piloter aucun volet."
+          "group_covers": "Laissez-les tous sélectionnés s'ils bougent tous avec le bouton commun. Laissez la sélection vide pour ne mettre à jour aucun volet."
         }
       },
       "learn_additional_confirm": {
