@@ -186,6 +186,11 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         self._movement_start_position: float | None = None
         self._target_position: int | None = None
         self._target_reached_unsub: Callable[[], None] | None = None
+        # Commands being transmitted that will replace the movement in
+        # progress, and whether the automatic STOP of a partial move fell due
+        # meanwhile. See `_async_send_command`.
+        self._commands_going_out = 0
+        self._auto_stop_held_back = False
         self._progress_unsub: Callable[[], None] | None = None
         self._event_unsub: Callable[[], None] | None = None
         self._echo_filter = TxEchoFilter(ECHO_SUPPRESS_WINDOW_SEC)
@@ -369,24 +374,73 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover: UP on a shutter, DOWN on an awning."""
         button = self._button_for(1)
-        await self._async_transmit(button)
+        await self._async_send_command(button)
         self._start_estimated_motion(direction=1, target_position=100)
         self._async_drive_siblings(button)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover: DOWN on a shutter, UP on an awning."""
         button = self._button_for(-1)
-        await self._async_transmit(button)
+        await self._async_send_command(button)
         self._start_estimated_motion(direction=-1, target_position=0)
         self._async_drive_siblings(button)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop the shutter (STOP command, button=5)."""
         self._refresh_position()
-        await self._async_transmit(BUTTON_STOP)
+        await self._async_send_command(BUTTON_STOP)
         self._finish_calibration()
         self._stop_estimated_motion()
         self._async_drive_siblings(BUTTON_STOP)
+
+    async def _async_send_command(self, button: int) -> None:
+        """Transmit a command that replaces the movement in progress.
+
+        Two things have to be settled before the first frame leaves, because
+        the transmission takes a while (repeats, a blocking call per frame)
+        and the rest of the world does not wait for it.
+
+        The automatic STOP of a partial move: its timer was cancelled only by
+        the new movement, started once the command had been sent. Falling due
+        in between, it sent its STOP behind the new command, and the shutter
+        stopped while the estimate ran on to the new target. It is held back
+        instead, and sent only if this command turns out not to have left.
+
+        The shutters of a group: with more than one node, another node hears
+        the group frame and republishes it while this one is still
+        transmitting. Told about the transmission only afterwards, each
+        shutter took that early echo for a press on the remote and fired its
+        event entity. `_async_repeat` already arms them first.
+        """
+        covers = [self]
+        if self._is_broadcast:
+            covers += self._async_group_siblings()
+            self._arm_group_siblings(button)
+        for cover in covers:
+            cover._commands_going_out += 1
+        sent = False
+        try:
+            await self._async_transmit(button)
+            sent = True
+        finally:
+            for cover in covers:
+                cover._async_command_settled(sent)
+
+    @callback
+    def _async_command_settled(self, sent: bool) -> None:
+        """One command stopped transmitting; send a STOP it kept waiting."""
+        self._commands_going_out -= 1
+        if self._commands_going_out > 0:
+            return
+        held_back, self._auto_stop_held_back = self._auto_stop_held_back, False
+        if held_back and not sent:
+            # Nothing replaced the partial move after all, so its STOP is
+            # still owed: late, but the shutter would otherwise run on.
+            self._config_entry.async_create_task(
+                self.hass,
+                self._async_complete_partial_move(),
+                "dooya partial move stop",
+            )
 
     @callback
     def _async_group_siblings(self) -> list[DooyaCover]:
@@ -475,11 +529,11 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             return
 
         if position > current_position:
-            await self._async_transmit(self._button_for(1))
+            await self._async_send_command(self._button_for(1))
             self._start_estimated_motion(direction=1, target_position=position)
             return
 
-        await self._async_transmit(self._button_for(-1))
+        await self._async_send_command(self._button_for(-1))
         self._start_estimated_motion(direction=-1, target_position=position)
 
     async def async_toggle_led(self) -> None:
@@ -1034,6 +1088,12 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
     def _handle_partial_target_reached(self, _now: Any) -> None:
         """Transmit STOP at the right moment for a partial move."""
         self._target_reached_unsub = None
+        if self._commands_going_out:
+            # A command is on its way and will own the shutter: a STOP now
+            # would land behind it. `_async_command_settled` sends it if that
+            # command fails.
+            self._auto_stop_held_back = True
+            return
         # Tracked by the config entry so an unload waits for the STOP instead
         # of leaving the shutter running to its end stop.
         self._config_entry.async_create_task(
@@ -1066,11 +1126,8 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         if self._movement_direction != 0 and self._target_position in (0, 100):
             self._finalize_position(self._target_position)
             return
-        if self._target_reached_unsub is None or self._target_position in (
-            None,
-            0,
-            100,
-        ):
+        pending = self._target_reached_unsub is not None or self._auto_stop_held_back
+        if not pending or self._target_position in (None, 0, 100):
             return
         direction = self._movement_direction
         self._refresh_position()
@@ -1122,6 +1179,9 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
     @callback
     def _cancel_motion_callbacks(self) -> None:
         """Cancel the timers currently driving the estimated movement."""
+        # A STOP held back belonged to that movement: whatever replaces or
+        # ends it (a press on the remote, an unload) must not see it sent.
+        self._auto_stop_held_back = False
         if self._target_reached_unsub is not None:
             self._target_reached_unsub()
             self._target_reached_unsub = None

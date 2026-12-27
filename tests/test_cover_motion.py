@@ -25,6 +25,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import restore_state
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -1402,3 +1403,143 @@ async def test_the_siblings_stay_armed_through_a_slow_repeat(
 
     # A new press would say opening; an ignored echo leaves it closed.
     assert hass.states.get(ENTITY_ID).state == "closed"
+
+
+# --- the automatic STOP and a command still on its way ----------------------
+
+
+async def test_the_auto_stop_does_not_follow_a_command_still_going_out(
+    hass: HomeAssistant,
+) -> None:
+    """The timer of a partial move can fall while the next command transmits.
+
+    The command cancelled that timer only once it had been sent. Falling in
+    between, the timer sent its STOP behind the new command: the shutter
+    stopped, and the estimate ran on to the new target.
+    """
+    sent: list[int] = []
+    release = asyncio.Event()
+
+    async def _slow(call) -> None:
+        sent.append(call.data["btn"])
+        if call.data["btn"] == 3:
+            await release.wait()
+
+    hass.services.async_register("esphome", GATEWAY_SERVICE, _slow)
+    entry = await _setup(hass, _make_entry())
+    cover = entry.runtime_data.cover
+    cover._current_position = 0
+
+    await hass.services.async_call(
+        "cover",
+        "set_cover_position",
+        {"entity_id": ENTITY_ID, "position": 20},
+        blocking=True,
+    )
+    closing = hass.async_create_task(
+        hass.services.async_call(
+            "cover", "close_cover", {"entity_id": ENTITY_ID}, blocking=True
+        )
+    )
+    # 20 % of a 3 s travel: the automatic STOP is due after 0.6 s, while the
+    # DOWN is still held on its way out.
+    await asyncio.sleep(1.0)
+    assert sent == [1, 3]
+
+    release.set()
+    await closing
+    await asyncio.sleep(0.1)
+
+    assert sent == [1, 3]
+    assert hass.states.get(ENTITY_ID).state == "closing"
+    assert cover._target_position == 0
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_auto_stop_still_goes_out_when_that_command_fails(
+    hass: HomeAssistant,
+) -> None:
+    """Held back for a command that then never left, the STOP is still owed:
+    the shutter is on its partial move and nothing else will stop it."""
+    sent: list[int] = []
+    release = asyncio.Event()
+
+    async def _slow(call) -> None:
+        sent.append(call.data["btn"])
+        if call.data["btn"] == 3:
+            await release.wait()
+            raise HomeAssistantError("the node went away")
+
+    hass.services.async_register("esphome", GATEWAY_SERVICE, _slow)
+    entry = await _setup(hass, _make_entry())
+    cover = entry.runtime_data.cover
+    cover._current_position = 0
+
+    await hass.services.async_call(
+        "cover",
+        "set_cover_position",
+        {"entity_id": ENTITY_ID, "position": 20},
+        blocking=True,
+    )
+    closing = hass.async_create_task(
+        hass.services.async_call(
+            "cover", "close_cover", {"entity_id": ENTITY_ID}, blocking=True
+        )
+    )
+    await asyncio.sleep(1.0)
+    release.set()
+    with pytest.raises(HomeAssistantError):
+        await closing
+    await hass.async_block_till_done()
+
+    assert sent == [1, 3, 5]
+    state = hass.states.get(ENTITY_ID)
+    assert state.state == "open"
+    assert state.attributes["current_position"] == 20
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_held_back_auto_stop_dies_with_the_movement_it_belonged_to(
+    hass: HomeAssistant,
+) -> None:
+    """A press on the remote ends the partial move while the STOP is held
+    back. When the command it waited for then fails, there is nothing left to
+    stop, and a STOP sent anyway would be booked against the wrong movement."""
+    sent: list[int] = []
+    release = asyncio.Event()
+
+    async def _slow(call) -> None:
+        sent.append(call.data["btn"])
+        if call.data["btn"] == 3:
+            await release.wait()
+            raise HomeAssistantError("the node went away")
+
+    hass.services.async_register("esphome", GATEWAY_SERVICE, _slow)
+    entry = await _setup(hass, _make_entry())
+    cover = entry.runtime_data.cover
+    cover._current_position = 0
+
+    await hass.services.async_call(
+        "cover",
+        "set_cover_position",
+        {"entity_id": ENTITY_ID, "position": 20},
+        blocking=True,
+    )
+    closing = hass.async_create_task(
+        hass.services.async_call(
+            "cover", "close_cover", {"entity_id": ENTITY_ID}, blocking=True
+        )
+    )
+    await asyncio.sleep(1.0)
+    _fire_frame(hass, 5)  # STOP on the remote
+    await asyncio.sleep(0.05)
+    release.set()
+    with pytest.raises(HomeAssistantError):
+        await closing
+    await hass.async_block_till_done()
+
+    assert sent == [1, 3]
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
