@@ -674,6 +674,23 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         )
 
     @callback
+    def _abandon_calibration(self) -> None:
+        """Drop a calibration whose run was interrupted by another command.
+
+        It times one uninterrupted travel to an end stop. Left armed when the
+        shutter was sent the other way or to a position, it took the next
+        STOP, whatever it was for, as the end of that travel, saved the
+        result and reloaded the entry with it.
+        """
+        self._calibrating = 0
+        self._calibration_start = None
+        self._cancel_calibration_timeout()
+        self._notify(
+            f"Calibration for '{self._cover_name}' cancelled: the shutter was "
+            "sent another command before reaching its end stop."
+        )
+
+    @callback
     def _cancel_calibration_timeout(self) -> None:
         """Cancel the calibration timeout timer."""
         if self._calibration_unsub is not None:
@@ -945,6 +962,10 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             return
         self._refresh_position()
         self._cancel_motion_callbacks()
+        if self._calibrating and (
+            direction != self._calibrating or target_position not in (0, 100)
+        ):
+            self._abandon_calibration()
 
         if self._current_position is None:
             self._current_position = 0 if direction > 0 else 100

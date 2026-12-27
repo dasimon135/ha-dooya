@@ -681,6 +681,60 @@ async def test_calibration_is_closed_by_the_physical_remote(
     assert 1.0 <= entry.options[CONF_TRAVEL_TIME_DOWN] <= 3.0
 
 
+@pytest.mark.parametrize("interruption", ["close_cover", "set_cover_position", "remote"])
+async def test_another_command_abandons_the_calibration(
+    hass: HomeAssistant, frames: list[dict], interruption: str
+) -> None:
+    """A calibration times one uninterrupted run in one direction.
+
+    It stayed armed when the shutter was sent the other way or to a position,
+    so the next STOP, for whatever reason, saved a meaningless travel time
+    and reloaded the entry with it.
+    """
+    entry = await _setup(hass, _make_entry())
+    cover = entry.runtime_data.cover
+    cover._current_position = 0
+
+    await cover.async_start_calibration(1)
+    await hass.async_block_till_done()
+    await asyncio.sleep(1.3)
+    if interruption == "remote":
+        _fire_frame(hass, 3)  # DOWN on the remote
+    else:
+        data = {"entity_id": ENTITY_ID}
+        if interruption == "set_cover_position":
+            data["position"] = 10
+        await hass.services.async_call("cover", interruption, data, blocking=True)
+    await hass.async_block_till_done()
+    assert cover._calibrating == 0
+
+    await hass.services.async_call(
+        "cover", "stop_cover", {"entity_id": ENTITY_ID}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+    assert CONF_TRAVEL_TIME_UP not in entry.options
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_same_direction_again_keeps_the_calibration(
+    hass: HomeAssistant, frames: list[dict]
+) -> None:
+    """Pressing UP again during a calibrate-up changes nothing to the run."""
+    entry = await _setup(hass, _make_entry())
+    cover = entry.runtime_data.cover
+    cover._current_position = 0
+
+    await cover.async_start_calibration(1)
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        "cover", "open_cover", {"entity_id": ENTITY_ID}, blocking=True
+    )
+
+    assert cover._calibrating == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 # ---- manual recalibration and restore -----------------------------------
 
 
