@@ -681,7 +681,9 @@ async def test_calibration_is_closed_by_the_physical_remote(
     assert 1.0 <= entry.options[CONF_TRAVEL_TIME_DOWN] <= 3.0
 
 
-@pytest.mark.parametrize("interruption", ["close_cover", "set_cover_position", "remote"])
+@pytest.mark.parametrize(
+    "interruption", ["close_cover", "set_cover_position", "remote"]
+)
 async def test_another_command_abandons_the_calibration(
     hass: HomeAssistant, frames: list[dict], interruption: str
 ) -> None:
