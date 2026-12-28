@@ -6,6 +6,7 @@ installed (e.g. on Windows, where the harness cannot run).
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import sys
 from unittest.mock import patch
@@ -249,3 +250,43 @@ async def test_the_group_button_fires_on_the_group_and_its_shutters(
     await _frame(hass, UP, channel=80)
     assert fired[EVENT_ID] == ["up"]
     assert fired["event.tous_remote"] == ["up"]
+
+
+async def test_a_group_command_heard_back_while_it_goes_out_fires_nothing(
+    hass: HomeAssistant, fired: dict
+) -> None:
+    """With two nodes, the second one republishes the group frame while the
+    first is still transmitting (repeats, a slow node).
+
+    The shutters of the group were told about the transmission only once it
+    was over, so that early echo looked like a press on the remote and fired
+    their event entity, and whatever automation listens to it.
+    """
+    await _setup(hass)
+    await _setup(hass, "Tous", 80, group=True)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def _held(call) -> None:
+        started.set()
+        await release.wait()
+
+    hass.services.async_register("esphome", GATEWAY_SERVICE, _held)
+    opening = hass.async_create_task(
+        hass.services.async_call(
+            "cover", "open_cover", {"entity_id": "cover.tous"}, blocking=True
+        )
+    )
+    await started.wait()
+    # Not _frame(): its async_block_till_done would wait for the held command.
+    hass.bus.async_fire(
+        EVENT_DOOYA_RECEIVED,
+        {"id": f"{DOOYA_ID:06X}", "channel": "80", "button": str(UP), "check": str(UP)},
+    )
+    await asyncio.sleep(0.05)
+    release.set()
+    await opening
+    await hass.async_block_till_done()
+
+    assert EVENT_ID not in fired
+    assert "event.tous_remote" not in fired
