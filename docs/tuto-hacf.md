@@ -18,18 +18,15 @@ L'objectif est simple :
 ## Prerequis
 
 - Home Assistant 2026.5 ou plus recent
-- HACS installe
 - un noeud ESPHome deja ajoute dans Home Assistant
 - un emetteur/récepteur RF433 compatible, en pratique un ESP32 avec CC1101
 - l'option Allow service calls activee pour l'integration ESPHome dans Home Assistant
 
-## 1. Installer l'integration dans HACS
+## 1. Installer l'integration depuis le Marketplace
 
-1. Ouvrir HACS
-2. Aller dans les depots personnalises
-3. Ajouter le depot GitHub `https://github.com/dasimon135/ha-dooya` en type `Integration`
-4. Installer `Dooya RF Covers`
-5. Redemarrer Home Assistant
+1. Ouvrir Parametres > Marketplace (HACS avant Home Assistant 2026.11)
+2. Chercher `Dooya RF Covers` et l'installer
+3. Redemarrer Home Assistant s'il le demande
 
 ## 2. Preparer le noeud ESPHome
 
@@ -149,7 +146,7 @@ Tu peux ensuite piloter le volet comme n'importe quelle autre entite `cover` dan
 
 ## 7. La carte Lovelace incluse
 
-L'integration embarque sa propre carte de tableau de bord : rien a installer dans HACS frontend, rien a declarer dans les ressources Lovelace. Elle apparait dans le selecteur de cartes sous le nom **Dooya Cover Card**, avec un editeur visuel.
+L'integration embarque sa propre carte de tableau de bord : rien a installer a part, rien a declarer dans les ressources Lovelace. Elle apparait dans le selecteur de cartes sous le nom **Dooya Cover Card**, avec un editeur visuel.
 
 ```yaml
 type: custom:dooya-cover-card
