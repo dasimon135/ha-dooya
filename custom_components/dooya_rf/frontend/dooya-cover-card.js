@@ -105,6 +105,7 @@ class DooyaCoverCard extends HTMLElement {
     this._config = config;
     this._root = null;
     this._sig = null;
+    this._favReg = null;
   }
 
   set hass(hass) {
@@ -256,10 +257,16 @@ class DooyaCoverCard extends HTMLElement {
     // never on the entity id: entity ids are derived from the *translated*
     // name, so an id-based match silently breaks on any new locale.
     const reg = (this._hass && this._hass.entities) || {};
+    // Asked at every update of `hass`, that is whenever anything in the house
+    // changes state. Home Assistant replaces the registry object when the
+    // registry changes, so the answer holds for as long as the object does.
+    if (this._favReg === reg) return this._fav;
+    this._favReg = reg;
+    this._fav = null;
     const coverReg = reg[this._config.entity];
     const devId = coverReg && coverReg.device_id;
     if (!devId) return null;
-    return (
+    this._fav =
       Object.keys(reg).find((e) => {
         const ent = reg[e];
         if (!e.startsWith("button.") || ent.device_id !== devId) return false;
@@ -267,8 +274,8 @@ class DooyaCoverCard extends HTMLElement {
         // Fall back to the entity id for HA versions that do not expose
         // unique_id on the frontend entity registry.
         return uid ? uid.endsWith("_favorite") : /favori/i.test(e);
-      }) || null
-    );
+      }) || null;
+    return this._fav;
   }
 
   _esc(value) {
@@ -332,7 +339,7 @@ class DooyaCoverCard extends HTMLElement {
     this._ensureRoot();
     this._root.classList.toggle("tilecard", this._layout() === "tile");
     if (!st) {
-      this._body.innerHTML = `<div class="warn">${this._esc(t.notFound(this._config.entity))}</div>`;
+      this._paint(`<div class="warn">${this._esc(t.notFound(this._config.entity))}</div>`);
       return;
     }
 
@@ -390,7 +397,7 @@ class DooyaCoverCard extends HTMLElement {
       const dot = awning
         ? AWNING_GLYPH[closed || neutral ? "retracted" : "deployed"]
         : `<ha-icon icon="${icon}"></ha-icon>`;
-      this._body.innerHTML = `
+      this._paint(`
         <div class="tile ${closed || !usable ? "off" : ""}">
           <div class="tinfo" data-act="tileinfo" role="button" tabindex="0" aria-label="${name}">
             <div class="tdot">${dot}</div>
@@ -404,7 +411,7 @@ class DooyaCoverCard extends HTMLElement {
             <button class="tbtn" data-act="stop" aria-label="${t.stop}"${dis}><ha-icon icon="mdi:stop"></ha-icon></button>
             <button class="tbtn ${closing ? "active" : ""}" data-act="close" aria-label="${ta.down}"${dis}><ha-icon icon="${closeIcon}"></ha-icon></button>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -416,7 +423,7 @@ class DooyaCoverCard extends HTMLElement {
             <div class="cfill ${moving ? "moving" : ""}" style="width:${fillPct}%"></div>
           </div>`
         : `<div class="cspace"></div>`;
-      this._body.innerHTML = `
+      this._paint(`
         <div class="head chead">
           <div class="title">${name}</div>
           <div class="state ${moving ? "moving" : ""}" title="${t.estimated}">${stateLabel}</div>
@@ -428,7 +435,7 @@ class DooyaCoverCard extends HTMLElement {
           <button class="ctl mini" data-act="stop" title="${t.stop}"${dis}><ha-icon icon="mdi:stop"></ha-icon></button>
           <button class="ctl mini ${closing ? "active" : ""}" data-act="close" title="${ta.down}"${dis}><ha-icon icon="${closeIcon}"></ha-icon></button>
         </div>
-      `;
+      `);
       return;
     }
 
@@ -494,7 +501,7 @@ class DooyaCoverCard extends HTMLElement {
         `</div>`;
     }
 
-    this._body.innerHTML = `
+    this._paint(`
       <div class="head">
         <div class="title">${name}</div>
         <div class="state ${moving ? "moving" : ""}" title="${t.estimated}">${stateLabel}</div>
@@ -528,7 +535,56 @@ class DooyaCoverCard extends HTMLElement {
       ${presetHtml}
       ${calibHtml}
       ${membersHtml}
-    `;
+    `);
+  }
+
+  // Write the body, touching only what differs from what is already there.
+  //
+  // A moving shutter changes position about once a second. Writing innerHTML
+  // each time threw every element away: the curtain's height transition never
+  // ran (a new element has nothing to glide from), a slider being dragged was
+  // destroyed under the finger, and the keyboard focus was lost at every step.
+  _paint(html) {
+    const next = document.createElement("template");
+    next.innerHTML = html;
+    if (!next.content) {
+      // No DOM to compare with (the string-only test harness).
+      this._body.innerHTML = html;
+      return;
+    }
+    this._patch(this._body, next.content);
+  }
+
+  _patch(old, next) {
+    // Copies: both lists are live, and replacing a node changes them.
+    const before = [...old.childNodes];
+    const after = [...next.childNodes];
+    if (before.length !== after.length) {
+      old.replaceChildren(...after);
+      return;
+    }
+    before.forEach((o, i) => {
+      const n = after[i];
+      if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) {
+        o.replaceWith(n);
+        return;
+      }
+      if (o.nodeType !== 1) {
+        if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+        return;
+      }
+      for (const name of o.getAttributeNames()) {
+        if (!n.hasAttribute(name)) o.removeAttribute(name);
+      }
+      for (const name of n.getAttributeNames()) {
+        const value = n.getAttribute(name);
+        if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+      }
+      // A range input shows its `value` property, which stops following the
+      // attribute once the user has moved it. Left alone while it is held.
+      if (o.hasAttribute("data-slider") && !this._sliding) o.value = n.getAttribute("value");
+      this._patch(o, n);
+    });
   }
 
   // One line for a cover in a group's list: what the tile would say.
@@ -564,6 +620,15 @@ class DooyaCoverCard extends HTMLElement {
       }
     });
     this._body.addEventListener("change", (e) => this._onChange(e));
+    // Held from the first move of the slider to its release (see _patch). A
+    // release that changes nothing fires no `change`, hence the other two.
+    this._body.addEventListener("input", (e) => {
+      if (e.target.closest("[data-slider]")) this._sliding = true;
+    });
+    const released = () => { this._sliding = false; };
+    for (const type of ["change", "pointerup", "pointercancel", "focusout"]) {
+      this._body.addEventListener(type, released);
+    }
   }
 
   // Tile tap → full card in a popup (or HA's native more-info when
