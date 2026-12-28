@@ -1,4 +1,16 @@
-# [Tutorial] Control Dooya RF433 Blinds with ESP32 + CC1101 via ESPHome
+<!--
+The opening post of https://community.home-assistant.io/t/984671, as it stood on 2026-12-28.
+Update the thread by editing that post, and copy any change here. Nothing here is
+posted automatically.
+-->
+
+> ### 📍 News and support live on GitHub
+>
+> I maintain this integration alone and unpaid, so everything is tracked in one place: **[report a bug or ask a question](https://github.com/dasimon135/ha-dooya/issues/new/choose)**.
+>
+> New features are announced further down this thread, and **the Marketplace offers you every update**, release notes included. Otherwise, the RSS feed `https://github.com/dasimon135/ha-dooya/releases.atom`, or **Watch → Releases** on the repository.
+>
+> This thread stays open for user-to-user help. The [README](https://github.com/dasimon135/ha-dooya#readme) is the reference and stays current — this post does not.
 
 ## Introduction
 
@@ -8,32 +20,35 @@ Sharing my setup for controlling **Dooya roller blinds** (RF433 MHz motors) from
 
 Dooya blinds (and rebrands like Zemismart, AM43, etc.) use RF 433 MHz remotes with a proprietary protocol. The idea: replace all DC90 remotes with a single ESP32 that transmits the same RF codes.
 
-**Result**: 8 blinds controlled from HA, no cloud, no proprietary hub, for ~$10 worth of hardware.
+**Result**: 8 blinds controlled from HA, no cloud, no proprietary hub, for \~$10 worth of hardware.
 
-> **Update, 2026** — this write-up still works exactly as published, but two things have changed since February and are worth knowing before you start.
+> **Update, October 2026: the original config below no longer compiles.** It uses the external `radiolib_cc1101` component, which pulls RadioLib without a pinned version, and RadioLib no longer builds against the ESP-IDF that current ESPHome ships:
 >
-> - ESPHome now ships a **built-in `cc1101` component** (since 2025.12), so the external `radiolib_cc1101` component used below is no longer required. With it, TX and RX on **separate pins** in a **single YAML** work fine — see *Updated wiring and config (2026)* near the end.
-> - If you want a real cover entity with a position instead of three buttons, there is now an integration for that — see *Going further* at the end.
+> `fatal error: driver/ledc.h: No such file or directory`
 >
-> The original ESP-IDF + `radiolib_cc1101` config is left untouched below, because it is what several people in this thread are running today.
-
+> A node you already flashed keeps working; the error only appears the next time you compile it. For a new build, or before your next update, use the built-in `cc1101` config in *Updated wiring and config (2026)* near the end. It needs no external component, and with TX and RX on **separate pins** a **single YAML** does both jobs.
+>
+> * If you want a real cover entity with a position instead of three buttons, there is now an integration for that: see *Going further* at the end.
+>
+> The original `radiolib_cc1101` config is kept below for reference only.
 ---
 
 ## Hardware
 
 | Component | Approx. Price | Source |
-|-----------|---------------|--------|
-| ESP32 DevKit V1 (or clone) | ~$4 | AliExpress |
-| CC1101 433MHz module (green E07, 8 pins) | ~$3 | AliExpress |
-| Dupont jumper wires (female-female) | ~$2 | AliExpress |
-| Micro-USB cable + 5V charger | already have | - |
+|----|----|----|
+| ESP32 DevKit V1 (or clone) | \~$4 | AliExpress |
+| CC1101 433MHz module (green E07, 8 pins) | \~$3 | AliExpress |
+| Dupont jumper wires (female-female) | \~$2 | AliExpress |
+| Micro-USB cable + 5V charger | already have | \- |
 
-**Total: ~$10**
+**Total: \~$10**
 
 ### Optional for final installation
-- Plastic enclosure (~83x58x33mm)
-- PG7 cable gland (USB cable passthrough)
-- 3M 9448A double-sided tape (mounting inside enclosure)
+
+* Plastic enclosure (\~83x58x33mm)
+* PG7 cable gland (USB cable passthrough)
+* 3M 9448A double-sided tape (mounting inside enclosure)
 
 ---
 
@@ -43,8 +58,8 @@ Dooya blinds (and rebrands like Zemismart, AM43, etc.) use RF 433 MHz remotes wi
 
 ⚠️ **The PCB colour is not a reliable indicator** — some blue boards carry the green pinout and the other way round, depending on the manufacturer. The only dependable test is to look at pin 2 on your own module:
 
-- **Pin 2 = VCC** → use *Pinout A* below
-- **Pin 2 = GND** → use *Pinout B* below
+* **Pin 2 = VCC** → use *Pinout A* below
+* **Pin 2 = GND** → use *Pinout B* below
 
 ### Pinout A — pin 2 = VCC (often the green E07, but not always)
 
@@ -163,18 +178,20 @@ remote_receiver:
 2. Open the **ESPHome logs** (via dashboard or `esphome logs`)
 3. Press a button on your DC90 remote (Up, Stop, or Down)
 4. Look for a log line like:
+
 ```
 Received Dooya: id=0x00D1C917, channel=5, button=1, check=1
 ```
+
 5. Write down `id`, `channel`, `button`, and `check` for each button
 6. Repeat for each remote
 
 ### Dooya protocol
 
-- **id**: 24-bit, unique per remote (paired to the motor)
-- **channel**: usually 5 for single-channel remotes
-- **button**: 1 = Up, 3 = Down, 5 = Stop
-- **check**: usually equals button value
+* **id**: 24-bit, unique per remote (paired to the motor)
+* **channel**: usually 5 for single-channel remotes
+* **button**: 1 = Up, 3 = Down, 5 = Stop
+* **check**: usually equals button value
 
 ---
 
@@ -305,9 +322,9 @@ button:
 
 ### Key points
 
-- `repeat: { times: 5, wait_time: 1ms }` sends the code 5 times for reliable motor reception
-- The `on_transmit` / `on_complete` lambdas switch the CC1101 between TX mode and idle — this is mandatory
-- **ESP-IDF framework required** with `radiolib_cc1101`: the Arduino framework does not work correctly for TX in this setup (see the gotchas at the end for the nuance)
+* `repeat: { times: 5, wait_time: 1ms }` sends the code 5 times for reliable motor reception
+* The `on_transmit` / `on_complete` lambdas switch the CC1101 between TX mode and idle — this is mandatory
+* **ESP-IDF framework required** with `radiolib_cc1101`: the Arduino framework does not work correctly for TX in this setup (see the gotchas at the end for the nuance)
 
 ---
 
@@ -358,44 +375,51 @@ Once everything works on the breadboard:
 
 ### Placement
 
-Place the enclosure **centrally** relative to your blinds for optimal range. The CC1101 has a range of ~30-50m indoors, more than enough for a house.
+Place the enclosure **centrally** relative to your blinds for optimal range. The CC1101 has a range of \~30-50m indoors, more than enough for a house.
 
 ---
 
 ## Gotchas & tips
 
 ### ⚠️ RX + TX together — depends on your wiring
+
 With the single-pin `radiolib_cc1101` setup described above, `remote_receiver` and `remote_transmitter` share GPIO4, and **reception stops working** as soon as both are declared, even when not transmitting. Two separate YAML files — one for sniffing, one for transmitting — is the workaround for that setup.
 
 This is **not** a hardware limitation. Wire GDO0 and GDO2 to two different GPIOs and TX and RX coexist in a single YAML, with no `allow_other_uses` gymnastics at all. @cpecorari reported this in post #7 with GPIO12/GPIO27, and it is what I run myself now (GPIO4 for TX, GPIO16 for RX) with the mainline `cc1101` component.
 
 ### ⚠️ Arduino framework = unstable TX (with `radiolib_cc1101`)
+
 With `radiolib_cc1101` on the Arduino framework, my TX froze after a few transmissions. **Switching to ESP-IDF** fixed it, and ESP-IDF is still what I recommend. @cpecorari (post #7) runs Arduino with the mainline `cc1101` component and reports no freezes, so this looks specific to the external component rather than to Arduino itself.
 
 ### ✅ Dooya frequency = 433.9205 MHz
+
 This is NOT standard 433.92 MHz. The exact frequency is **433.9205 MHz**. If your blinds don't respond, check this setting.
 
 Note: this offset was needed with `radiolib_cc1101`. With the mainline `cc1101` component I set a plain `433.92MHz` and everything responds. Either way, if your blinds don't react this is still the first setting to nudge.
 
 ### ✅ `allow_other_uses: true` is mandatory (single-pin setup)
+
 GPIO4 is used by both `radiolib_cc1101` (rx_pin) and `remote_transmitter` (pin). You must add `allow_other_uses: true` on both declarations, otherwise ESPHome refuses to compile. This disappears entirely if you put RX and TX on separate pins.
 
 ### ✅ The `repeat` matters
+
 Dooya motors need to receive the code multiple times to react. `repeat: { times: 5 }` is a good balance between reliability and speed.
 
 ### ⚠️ A silent non-transmitting build (reported, not reproduced by me)
+
 @cpecorari reports in post #7 that the ESPHome **CLI** on versions 2025.x and 2026.1.x – 2026.3.x compiles a binary that emits nothing at all: same YAML, same chip, no RF, no error in the logs. Building through the **ESPHome dashboard add-on** inside Home Assistant on ≥ 2026.4.5 works. The exact regression was never isolated. I have not hit this myself, but if you are convinced your config is right and nothing comes out of the antenna, try the dashboard before you re-solder anything.
 
 ### ⚠️ Some remotes send two frames per button
+
 Still from post #7: Naterial-branded remotes send two distinct RF frames for each direction button (header + command, most likely). A single `binary_sensor` matcher only catches one of the two, so you need **two matchers per direction button** — and only one for STOP.
 
 ---
 
 ## External component used
 
-- **[esphome-radiolib-cc1101](https://github.com/juanboro/esphome-radiolib-cc1101)** by juanboro
-- Based on the RadioLib library, enables CC1101 usage in OOK direct mode with ESPHome
-- The Dooya protocol is natively supported by ESPHome (`remote_transmitter.transmit_dooya`)
+* **[esphome-radiolib-cc1101](https://github.com/juanboro/esphome-radiolib-cc1101)** by juanboro
+* Based on the RadioLib library, enables CC1101 usage in OOK direct mode with ESPHome
+* The Dooya protocol is natively supported by ESPHome (`remote_transmitter.transmit_dooya`)
 
 **Since ESPHome 2025.12 this external component is optional**: a [`cc1101` component](https://esphome.io/components/cc1101.html) is now part of ESPHome core. See the updated config below.
 
@@ -408,6 +432,7 @@ Since ESPHome 2025.12 there is a native [`cc1101` component](https://esphome.io/
 Wiring changes: keep SPI as described above (CS → GPIO5, SCK → GPIO18, MOSI → GPIO23, MISO → GPIO19), then wire **GDO0 → GPIO4** for transmission and **GDO2 → GPIO16** for reception. Pin 8 of the module is the one you now need — the wiring tables near the top give it as GDO2 → GPIO 16 for exactly this reason.
 
 A complete, commented node config using this — TX + RX, permanent listening, one node per RF zone — is here:
+
 https://github.com/dasimon135/ha-dooya/blob/main/esphome/dooya-node.yaml
 
 RF range tip while you are at it: replace the module's coil antenna with a straight **17.3 cm** wire (a 433 MHz quarter wave), and keep the node high up and away from reinforced concrete. It costs nothing and it was the single biggest reliability improvement I made.
@@ -419,6 +444,7 @@ RF range tip while you are at it: replace the module's coil antenna with a strai
 Two projects grew out of this thread, and which one you want depends on what you need.
 
 **Raw capture and replay, with state sync from the physical remote** — @cpecorari's build for a Naterial-branded (Dooya 433.88 MHz) awning. It captures and replays raw frames instead of decoding the Dooya fields, and updates the cover state in Home Assistant when someone presses the physical remote. The `REVERSE_ENGINEERING.md` in the repo documents ten gotchas they hit, several of which apply well beyond Naterial:
+
 https://github.com/cpecorari/esp32-naterial-awning
 
 **A cover entity with a position, instead of three buttons** — [`ha-dooya`](https://community.home-assistant.io/t/control-dooya-rf433-blinds-with-esp32-cc1101-via-esphome/984671/11), a custom integration that turns the node above into one proper cover entity per blind, with a position estimated from your measured travel times.
@@ -429,11 +455,11 @@ https://github.com/cpecorari/esp32-naterial-awning
 
 This works flawlessly for my setup of 8 Dooya blinds. The CC1101 is far more reliable than a basic 433 MHz transmitter because it allows precise frequency tuning (433.9205 MHz vs generic 433.92).
 
-Total cost is ridiculously low (~$10) compared to proprietary Zigbee/WiFi solutions, and everything stays 100% local via Home Assistant.
+Total cost is ridiculously low (\~$10) compared to proprietary Zigbee/WiFi solutions, and everything stays 100% local via Home Assistant.
 
 Feel free to ask if you have any questions! 🙂
 
 ---
 
 *Tested with: ESPHome 2025.x–2026.x / ESP-IDF 5.x / ESP32 DevKit v1 / CC1101 E07 green module / Home Assistant 2025.x+*
-*Also reported working on ESP32-S3-WROOM1 N16R8 by @tzsolt (post #3).*
+*Also reported working on ESP32-S3-WROOM1 N16R8 by @tzsolt (post* #3).

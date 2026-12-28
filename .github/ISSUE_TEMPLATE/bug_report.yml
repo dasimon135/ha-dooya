@@ -25,7 +25,7 @@ body:
     id: integration-version
     attributes:
       label: Dooya RF Covers version
-      description: HACS → Dooya RF Covers (e.g. 0.6.2)
+      description: Settings > Marketplace → Dooya RF Covers (e.g. 0.6.2)
       placeholder: "0.6.2"
     validations:
       required: true
