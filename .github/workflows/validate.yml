@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: "0 6 * * 1"
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   hassfest:
     name: hassfest

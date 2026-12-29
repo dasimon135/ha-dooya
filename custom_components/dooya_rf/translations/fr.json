@@ -201,6 +201,36 @@
     },
     "esphome_service_missing": {
       "message": "Le service ESPHome {service} requis par {name} n'est pas disponible. Vérifiez que le boîtier ESPHome est en ligne et expose toujours l'action transmit_dooya."
+    },
+    "calibration_title": {
+      "message": "Calibration Dooya"
+    },
+    "calibration_needs_closed": {
+      "message": "Calibration non lancée pour « {name} » : le volet doit d'abord être complètement fermé (position estimée : {position} %)."
+    },
+    "calibration_needs_open": {
+      "message": "Calibration non lancée pour « {name} » : le volet doit d'abord être complètement ouvert (position estimée : {position} %)."
+    },
+    "calibration_started_open": {
+      "message": "Calibration lancée pour « {name} ». Appuyez sur STOP (dans Home Assistant ou sur la télécommande) à l'instant précis où le volet est complètement ouvert."
+    },
+    "calibration_started_closed": {
+      "message": "Calibration lancée pour « {name} ». Appuyez sur STOP (dans Home Assistant ou sur la télécommande) à l'instant précis où le volet est complètement fermé."
+    },
+    "calibration_out_of_range": {
+      "message": "Calibration de « {name} » annulée : la durée mesurée, {elapsed} s, est hors de la plage acceptée."
+    },
+    "calibration_done_opening": {
+      "message": "Calibration de « {name} » terminée : durée d'ouverture complète mesurée à {measured} s et enregistrée."
+    },
+    "calibration_done_closing": {
+      "message": "Calibration de « {name} » terminée : durée de fermeture complète mesurée à {measured} s et enregistrée."
+    },
+    "calibration_timeout": {
+      "message": "Calibration de « {name} » annulée : aucun STOP reçu en {timeout} s."
+    },
+    "calibration_interrupted": {
+      "message": "Calibration de « {name} » annulée : le volet a reçu une autre commande avant d'arriver en butée."
     }
   },
   "entity": {
