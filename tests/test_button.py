@@ -314,3 +314,52 @@ async def test_calibration_button_transmits_and_starts_moving(
     assert hass.states.get(COVER_ENTITY_ID).state == "opening"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def _notifications(hass: HomeAssistant) -> list[dict]:
+    from homeassistant.components import persistent_notification
+
+    return list(
+        persistent_notification._async_get_or_create_notifications(hass).values()
+    )
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "fragment"),
+    [
+        ("fr", "Calibration Dooya", "doit d'abord être complètement fermé"),
+        ("en", "Dooya calibration", "must be fully closed first"),
+    ],
+)
+async def test_calibration_notifications_follow_the_server_language(
+    hass: HomeAssistant, language: str, title: str, fragment: str
+) -> None:
+    """The calibration talks to the user through notifications, and they were
+    written in English whatever language Home Assistant runs in."""
+    hass.config.language = language
+    hass.services.async_register("esphome", GATEWAY_SERVICE, lambda call: None)
+    entry = _make_entry()
+    await _setup_entry(hass, entry)
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": _button_id(hass, entry, "mark_open")},
+        blocking=True,
+    )
+
+    # Calibrating the opening time needs a closed shutter: this one is open.
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": _button_id(hass, entry, "calibrate_up")},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    notes = _notifications(hass)
+    assert len(notes) == 1
+    assert notes[0]["title"] == title
+    assert fragment in notes[0]["message"]
+    assert "100" in notes[0]["message"]  # the estimated position
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

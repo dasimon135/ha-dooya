@@ -27,6 +27,7 @@ from homeassistant.helpers.restore_state import (
     RestoredExtraData,
     RestoreEntity,
 )
+from homeassistant.helpers.translation import async_get_cached_translations
 import voluptuous as vol
 
 from .const import (
@@ -592,9 +593,10 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             and self._current_position != expected_start
         ):
             self._notify(
-                f"Calibration not started for '{self._cover_name}': the shutter "
-                f"must be fully {'closed' if direction > 0 else 'open'} first "
-                f"(estimated position: {self._current_position}%)."
+                "calibration_needs_closed"
+                if direction > 0
+                else "calibration_needs_open",
+                position=str(self._current_position),
             )
             return
 
@@ -615,9 +617,9 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             self._start_estimated_motion(direction=-1, target_position=0)
 
         self._notify(
-            f"Calibration started for '{self._cover_name}'. Press STOP (in Home "
-            "Assistant or on the remote) at the exact moment the shutter "
-            f"reaches the fully {'open' if direction > 0 else 'closed'} position."
+            "calibration_started_open"
+            if direction > 0
+            else "calibration_started_closed"
         )
 
     @callback
@@ -633,10 +635,7 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         self._cancel_calibration_timeout()
 
         if not 1.0 <= elapsed <= CALIBRATION_TIMEOUT_SEC:
-            self._notify(
-                f"Calibration for '{self._cover_name}' cancelled: measured "
-                f"{elapsed:.1f} s is out of the accepted range."
-            )
+            self._notify("calibration_out_of_range", elapsed=f"{elapsed:.1f}")
             return
 
         measured = round(elapsed, 1)
@@ -649,9 +648,8 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         # Triggers the entry update listener, which reloads with the new time.
         self.hass.config_entries.async_update_entry(self._config_entry, options=options)
         self._notify(
-            f"Calibration done for '{self._cover_name}': full "
-            f"{'opening' if direction > 0 else 'closing'} time measured at "
-            f"{measured} s and saved."
+            "calibration_done_opening" if direction > 0 else "calibration_done_closing",
+            measured=str(measured),
         )
         _LOGGER.info(
             "%s: calibrated %s to %.1f s",
@@ -668,10 +666,7 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             return
         self._calibrating = 0
         self._calibration_start = None
-        self._notify(
-            f"Calibration for '{self._cover_name}' cancelled: no STOP received "
-            f"within {int(CALIBRATION_TIMEOUT_SEC)} s."
-        )
+        self._notify("calibration_timeout", timeout=str(int(CALIBRATION_TIMEOUT_SEC)))
 
     @callback
     def _abandon_calibration(self) -> None:
@@ -685,10 +680,7 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
         self._calibrating = 0
         self._calibration_start = None
         self._cancel_calibration_timeout()
-        self._notify(
-            f"Calibration for '{self._cover_name}' cancelled: the shutter was "
-            "sent another command before reaching its end stop."
-        )
+        self._notify("calibration_interrupted")
 
     @callback
     def _cancel_calibration_timeout(self) -> None:
@@ -697,10 +689,25 @@ class DooyaCover(DooyaBaseEntity, CoverEntity, RestoreEntity):
             self._calibration_unsub()
             self._calibration_unsub = None
 
-    def _notify(self, message: str) -> None:
-        """Raise a persistent notification about the calibration."""
+    def _notify(self, key: str, **placeholders: str) -> None:
+        """Raise a persistent notification about the calibration.
+
+        In the language Home Assistant runs in: a notification belongs to the
+        server, not to one user. The texts live with the exception messages,
+        the only category of strings the backend can read back, and Home
+        Assistant has loaded them for that language before any entity exists.
+        """
+        strings = async_get_cached_translations(
+            self.hass, self.hass.config.language, "exceptions", DOMAIN
+        ) or async_get_cached_translations(self.hass, "en", "exceptions", DOMAIN)
+
+        def text(name: str) -> str:
+            return strings.get(f"component.{DOMAIN}.exceptions.{name}.message", name)
+
         persistent_notification.async_create(
-            self.hass, message, title="Dooya calibration"
+            self.hass,
+            text(key).format(name=self._cover_name, **placeholders),
+            title=text("calibration_title"),
         )
 
     async def _async_transmit(self, button: int) -> None:
