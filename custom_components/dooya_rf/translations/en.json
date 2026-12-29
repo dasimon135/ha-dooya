@@ -206,31 +206,31 @@
       "message": "Dooya calibration"
     },
     "calibration_needs_closed": {
-      "message": "Calibration not started for '{name}': the shutter must be fully closed first (estimated position: {position}%)."
+      "message": "Calibration not started for {name}: the shutter must be fully closed first (estimated position: {position}%)."
     },
     "calibration_needs_open": {
-      "message": "Calibration not started for '{name}': the shutter must be fully open first (estimated position: {position}%)."
+      "message": "Calibration not started for {name}: the shutter must be fully open first (estimated position: {position}%)."
     },
     "calibration_started_open": {
-      "message": "Calibration started for '{name}'. Press STOP (in Home Assistant or on the remote) at the exact moment the shutter reaches the fully open position."
+      "message": "Calibration started for {name}. Press STOP (in Home Assistant or on the remote) at the exact moment the shutter reaches the fully open position."
     },
     "calibration_started_closed": {
-      "message": "Calibration started for '{name}'. Press STOP (in Home Assistant or on the remote) at the exact moment the shutter reaches the fully closed position."
+      "message": "Calibration started for {name}. Press STOP (in Home Assistant or on the remote) at the exact moment the shutter reaches the fully closed position."
     },
     "calibration_out_of_range": {
-      "message": "Calibration for '{name}' cancelled: measured {elapsed} s is out of the accepted range."
+      "message": "Calibration for {name} cancelled: measured {elapsed} s is out of the accepted range."
     },
     "calibration_done_opening": {
-      "message": "Calibration done for '{name}': full opening time measured at {measured} s and saved."
+      "message": "Calibration done for {name}: full opening time measured at {measured} s and saved."
     },
     "calibration_done_closing": {
-      "message": "Calibration done for '{name}': full closing time measured at {measured} s and saved."
+      "message": "Calibration done for {name}: full closing time measured at {measured} s and saved."
     },
     "calibration_timeout": {
-      "message": "Calibration for '{name}' cancelled: no STOP received within {timeout} s."
+      "message": "Calibration for {name} cancelled: no STOP received within {timeout} s."
     },
     "calibration_interrupted": {
-      "message": "Calibration for '{name}' cancelled: the shutter was sent another command before reaching its end stop."
+      "message": "Calibration for {name} cancelled: the shutter was sent another command before reaching its end stop."
     }
   },
   "entity": {
